@@ -54,3 +54,17 @@ def test_delete_note(client):
 
 def test_unknown_note_is_404(client):
     assert client.get("/notes/999").status_code == 404
+
+
+def test_metrics_count_requests_by_route(client):
+    client.get("/healthz")
+    client.get("/notes/12345")
+    client.get("/no-such-page")
+    r = client.get("/metrics")
+    assert r.status_code == 200
+    body = r.text
+    assert 'http_requests_total{code="200",method="GET",route="/healthz"}' in body
+    assert 'route="/notes/{note_id}"' in body       # the template, not /notes/12345
+    assert 'route="unmatched"' in body
+    assert "/notes/12345" not in body
+    assert "http_request_duration_seconds_bucket" in body

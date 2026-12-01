@@ -6,6 +6,8 @@ import threading
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, field_validator
 
+from app.metrics import add_metrics
+
 
 class NoteIn(BaseModel):
     text: str
@@ -52,6 +54,7 @@ class NoteStore:
 
 def create_app():
     app = FastAPI(title="Notes service")
+    add_metrics(app)
     store = NoteStore()
     greeting = os.environ.get("GREETING", "hello")
 
