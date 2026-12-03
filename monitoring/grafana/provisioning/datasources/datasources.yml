@@ -1,0 +1,19 @@
+# Grafana reads this at start: the data sources exist before you open the page.
+# The fixed uids let a dashboard you export reference them, and load again later.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 5s         # = scrape_interval in prometheus.yml; $__rate_interval uses it
+  - name: Loki                 # only answers with the "logs" profile (stretch goal)
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false

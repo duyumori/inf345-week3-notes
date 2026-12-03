@@ -13,6 +13,12 @@ spec:
     metadata:
       labels:
         app: notes                   # 4. the label every Pod gets - the same as 3
+      # M6: a cluster's Prometheus scrapes Pods, so these go on the Pod template (not on the
+      # Deployment's own metadata). Annotation values are text: keep the quotes.
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"     # the containerPort above
+        prometheus.io/path: "/metrics"
     spec:
       securityContext:
         runAsNonRoot: true           # 5. refuse to start as root (week 5: USER 1000:1000)
