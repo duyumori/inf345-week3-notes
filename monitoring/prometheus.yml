@@ -1,0 +1,16 @@
+# INF 345 Week 12 - what Prometheus scrapes, and how often.
+global:
+  scrape_interval: 5s          # 15s to 60s is usual in production; 5s makes the lab quick
+
+scrape_configs:
+  - job_name: app
+    # BLANK 5 - the path your app serves its metrics on (Spring Boot: /actuator/prometheus)
+    metrics_path: /metrics
+    static_configs:
+      # BLANK 4 - the HOST of your app, seen from the prometheus container. Not localhost:
+      # inside a container, localhost is that container itself. (Week 6: service names.)
+      - targets: ["app:8080"]
+
+  - job_name: prometheus       # Prometheus watches itself - handy for comparing
+    static_configs:
+      - targets: ["localhost:9090"]

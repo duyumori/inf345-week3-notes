@@ -1,0 +1,10 @@
+# Grafana loads every dashboard JSON in /etc/grafana/dashboards - your project's dashboards/
+# folder, mounted by compose.yaml. Dashboards as code: the file in Git is the dashboard.
+apiVersion: 1
+providers:
+  - name: inf345
+    type: file
+    allowUiUpdates: true       # you may edit in the page - but only the file in Git lasts
+    updateIntervalSeconds: 10
+    options:
+      path: /etc/grafana/dashboards

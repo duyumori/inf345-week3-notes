@@ -1,0 +1,70 @@
+# INF 345 Week 12 - your app, Prometheus and Grafana on your laptop.
+#
+#   cp -r ~/inf345-week12-lab/monitoring .        (once, in your project's root folder)
+#   docker compose -f monitoring/compose.yaml up -d --build
+#
+#   http://localhost:8080/metrics   your app
+#   http://localhost:9090           Prometheus  (Status -> Target health)
+#   http://localhost:3000           Grafana     (no login: this stack is for your laptop only)
+#
+# Logs too (Loki + Alloy, the stretch goal):  add  --profile logs  to the up command.
+# Everything listens on 127.0.0.1 only, so nobody on your network can reach it.
+
+name: inf345-monitoring
+
+services:
+  app:
+    build: ..                           # your project's Dockerfile (Week 5)
+    environment:
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  prometheus:
+    image: prom/prometheus:v3.13.3      # the LTS line - the same version as the M6 marker
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:13.2.3
+    environment:
+      # LOCAL ONLY: anyone who can open the page is an admin. Never do this on a server.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../dashboards:/etc/grafana/dashboards:ro    # your dashboards/*.json, loaded at start
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+  loki:
+    profiles: [logs]
+    image: grafana/loki:3.7.8
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "127.0.0.1:3100:3100"
+
+  alloy:
+    profiles: [logs]
+    image: grafana/alloy:v1.20.1
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Alloy reads the containers' logs through Docker's socket. Whoever holds this socket
+      # controls Docker - acceptable on your own laptop, a review question anywhere else.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
