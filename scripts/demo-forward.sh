@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open every page of the system on this laptop, through kubectl port-forward. Ctrl+C stops them all.
 #
-#   http://localhost:8080/healthz   my app, through its Service "notes"
+#   http://localhost:8000/healthz   my app, through its Service "notes" (8080 is left to infra/)
 #   http://localhost:9090           Prometheus
 #   http://localhost:3000           Grafana
 #   https://localhost:8443          Argo CD  (user admin; password: see below)
@@ -22,7 +22,7 @@ forward() {  # namespace, target, ports
 trap 'kill "${pids[@]}" 2>/dev/null; exit 0' INT TERM
 
 echo "Forwarding (Ctrl+C to stop):"
-forward default service/notes 8080:80
+forward default service/notes 8000:80
 forward monitoring service/prometheus 9090:9090
 forward monitoring service/grafana 3000:3000
 forward argocd service/argocd-server 8443:443

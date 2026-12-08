@@ -176,7 +176,8 @@ scrapes each Pod every 5 seconds. Grafana loads the dashboard from `dashboards/`
 ./scripts/demo-forward.sh        # Ctrl+C stops it
 ```
 
-Then open Grafana at http://localhost:3000 and Prometheus at http://localhost:9090
+Then open the app at http://localhost:8000, Grafana at http://localhost:3000 and
+Prometheus at http://localhost:9090
 (Status -> Target health: job `app`, one target per Pod). When the app stops,
 Copies up shows DOWN within about 10 seconds.
 
