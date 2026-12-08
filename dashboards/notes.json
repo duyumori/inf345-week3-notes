@@ -68,15 +68,15 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Is it up?",
-      "description": "1 = Prometheus reached the app on its last scrape, 0 = it did not.",
+      "title": "Copies up",
+      "description": "How many copies of the app answered Prometheus on its last scrape. 0 (DOWN) = none: the app is stopped, or Prometheus cannot reach it.",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "mappings": [
-            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" } } }
           ],
           "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
         },
@@ -88,9 +88,10 @@
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "up{job=\"app\"}",
-          "legendFormat": "{{instance}}",
-          "range": true
+          "expr": "sum(up{job=\"app\"}) or vector(0)",
+          "legendFormat": "copies up",
+          "instant": true,
+          "range": false
         }
       ]
     }
@@ -104,5 +105,5 @@
   "timezone": "browser",
   "title": "Notes - RED",
   "uid": "notes-red",
-  "version": 1
+  "version": 2
 }
