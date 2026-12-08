@@ -16,6 +16,7 @@ are at `/docs`.
 | `POST`   | `/notes`      | Create a note, body `{"text": "..."}`     |
 | `GET`    | `/notes/<id>` | One note, or `404`                        |
 | `DELETE` | `/notes/<id>` | Delete a note (`204`), or `404`           |
+| `GET`    | `/metrics`    | Prometheus metrics (see Monitoring)       |
 
 An empty `text` is rejected with `422`.
 
@@ -55,14 +56,38 @@ The tests in `tests/` use pytest and FastAPI's `TestClient` to call the real
 application. The script exits `0` only when every test passes and always ends with
 one line in the form `TESTS: <passed>/<total>`.
 
+## How a change reaches users
+
+```
+commit -> CI (tests, build, smoke test, scan) -> image in GHCR, tagged with the commit SHA
+       -> pull request that pins that SHA in k8s/deployment.yaml -> merge into main
+       -> Argo CD syncs k8s/ -> new Pods (rolling update) -> Prometheus scrapes them -> Grafana
+```
+
+The `CI` workflow runs on every push and pull request. Images are published only on a
+push to `main` and only after the tests pass (`needs: test`), for `linux/amd64` and
+`linux/arm64`, so the same tag runs on CI runners and on an Apple-silicon laptop.
+A pull request never publishes an image.
+
 ## Layout
 
 ```
-app/main.py          the FastAPI application
-tests/test_api.py    tests against the application
-scripts/run.sh       starts the service with uvicorn
-scripts/test.sh      runs the tests
-scripts/_venv.sh     creates .venv and installs dependencies
+app/main.py               the FastAPI application
+app/metrics.py            /metrics: request counter and duration histogram, JSON logs
+tests/test_api.py         tests against the application
+scripts/run.sh            starts the service with uvicorn
+scripts/test.sh           runs the tests
+scripts/_venv.sh          creates .venv and installs dependencies
+scripts/monitoring-up.sh  Prometheus and Grafana in the cluster
+scripts/demo-forward.sh   opens the app, Prometheus, Grafana and Argo CD on localhost
+Dockerfile                the image: non-root user, pinned base image
+k8s/                      Deployment, Service and ConfigMap - what Argo CD deploys
+argocd/application.yaml   the Argo CD Application that watches k8s/ on main
+infra/                    Terraform: the service as a Docker container (Week 11)
+ansible/                  Ansible: prepare a machine for the service (Week 11)
+monitoring/               Prometheus and Grafana: compose stack and in-cluster manifests
+dashboards/notes.json     the Grafana dashboard, as code
+.github/workflows/        CI, and the official milestone checks on pull requests
 ```
 
 ## GitOps deployment (M5)
@@ -118,3 +143,69 @@ kubectl get deployment notes -o jsonpath='{.spec.template.spec.containers[0].ima
 Wait for the Application to report `Synced` and `Healthy`, and check the image
 SHA is the previous version. Do not use `kubectl rollout undo`: self-heal would
 put the bad version back because Git still declares it.
+
+## Monitoring
+
+The app serves Prometheus metrics at `GET /metrics`:
+
+- `http_requests_total{method, route, code}` - a counter of answered requests
+- `http_request_duration_seconds{method, route}` - a histogram of answer times
+
+`route` is the route template (`/notes/{note_id}`), never the raw URL, so the number of
+time series stays fixed whatever paths clients ask for. Unknown paths count as
+`unmatched`. Each request is also logged as one JSON line on stdout.
+
+The dashboard `dashboards/notes.json` (Notes - RED) has four panels:
+
+| Panel | Query answers |
+|---|---|
+| Requests per second, by route | how much traffic, and where (rate of the counter) |
+| Errors: share of 5xx answers | how many answers fail |
+| Latency p95 | how slow the slowest 5% are (`histogram_quantile` of the histogram) |
+| Copies up | how many Pods answered the last scrape; 0 = DOWN |
+
+### In the cluster
+
+The Pod template in `k8s/deployment.yaml` carries `prometheus.io/scrape`, `port` and
+`path` annotations. Prometheus in the `monitoring` namespace discovers the Pods of
+`default` through the Kubernetes API (a read-only Role, nothing cluster-wide) and
+scrapes each Pod every 5 seconds. Grafana loads the dashboard from `dashboards/`.
+
+```bash
+./scripts/monitoring-up.sh       # apply monitoring/k8s/, load dashboards/ into Grafana
+./scripts/demo-forward.sh        # Ctrl+C stops it
+```
+
+Then open Grafana at http://localhost:3000 and Prometheus at http://localhost:9090
+(Status -> Target health: job `app`, one target per Pod). When the app stops,
+Copies up shows DOWN within about 10 seconds.
+
+### On a laptop, without a cluster
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --build
+```
+
+The app on http://localhost:8080, Prometheus on :9090, Grafana on :3000, all bound to
+127.0.0.1. Add `--profile logs` for Loki and Alloy (container logs in Grafana).
+
+## Infrastructure as code
+
+`infra/` describes the service as a Docker container with Terraform (provider
+`kreuzwerker/docker`): the image pinned by SHA, a network, and the container.
+
+```bash
+cd infra
+terraform init
+terraform plan                       # read what would change
+terraform apply
+terraform plan -var host_port=8081   # change one value and read the plan
+terraform destroy
+```
+
+State stays on the machine (`*.tfstate` is in `.gitignore` and never committed).
+`ansible/site.yml` prepares a machine for the service; a second run reports `changed=0`:
+
+```bash
+ansible-playbook -i ansible/inventory.ini ansible/site.yml
+```
