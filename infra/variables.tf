@@ -4,7 +4,7 @@ variable "image" {
   type        = string
   # BLANK 4 - your M3 image, tagged with a FULL commit SHA that is in your package.
   # Lowercase owner and repository. Never :latest.
-  default = "ghcr.io/duyumori/inf345-week3-notes:7f1a8db388a4c528b28bea41972543dbf9e203f4"
+  default = "ghcr.io/duyumori/inf345-week3-notes:f2db5f2fa7f2ae49f9b1588c4a6127209d329816"
 }
 
 variable "internal_port" {

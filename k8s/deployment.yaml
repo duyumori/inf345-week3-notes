@@ -19,6 +19,9 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"     # the containerPort above
         prometheus.io/path: "/metrics"
+        # Env values from the ConfigMap are read when a container starts. Bump this together
+        # with a ConfigMap change: a new Pod template = a rolling update = Pods with the new value.
+        config-revision: "1"
     spec:
       securityContext:
         runAsNonRoot: true           # 5. refuse to start as root (week 5: USER 1000:1000)
@@ -29,7 +32,7 @@ spec:
       containers:
         - name: app
           # 6. your M3 image: ghcr.io/<owner>/<project> in lowercase, a colon, the FULL 40-character SHA
-          image: ghcr.io/duyumori/inf345-week3-notes:7f1a8db388a4c528b28bea41972543dbf9e203f4
+          image: ghcr.io/duyumori/inf345-week3-notes:f2db5f2fa7f2ae49f9b1588c4a6127209d329816
           ports:
             - name: http
               containerPort: 8080    # 7. the number your ConfigMap gives PORT
